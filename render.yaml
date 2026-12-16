@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: fusion2-telegram
+    runtime: node
+    plan: starter
+    buildCommand: node --version
+    startCommand: npm start
+    healthCheckPath: /health
+    disk:
+      name: fusion2-data
+      mountPath: /var/data
+      sizeGB: 1

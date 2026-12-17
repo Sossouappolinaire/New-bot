@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {parse,engine,engine2} from './engine.js';
+import {engine,engine2} from './engine.js';
 import api from './api.cjs';
 import {future,validChannel,completeGame} from './rules.js';
 import {messageText,reconcileMessages} from './delivery.js';
+import {completedGames} from './public/completed.js';
 const root=path.dirname(fileURLToPath(import.meta.url));
-const directory=fs.existsSync('/var/data')?'/var/data':path.join(root,'data');
+const directory=process.env.FUSION2_DATA_DIR||(fs.existsSync('/var/data')?'/var/data':path.join(root,'data'));
 fs.mkdirSync(directory,{recursive:true,mode:0o700});
 const file=path.join(directory,'state.json');
 let state={admin:null,token:'',channel:'',channelTitle:'',enabled:false,threshold:3,absence:3,maxStreak:4,games:[],messages:[],live:null,error:'',checked:null,day:new Date().toISOString().slice(0,10)};
@@ -17,7 +18,7 @@ function save(){const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(state)
 const sessions=new Map();const loginAttempts=new Map();
 function hash(password,salt){return scryptSync(password,salt,64)}
 function authenticated(req){const sid=/fusion2_session=([^;]+)/.exec(req.headers.cookie||'')?.[1];const s=sid?sessions.get(sid):null;if(!s||s.expires<Date.now())return false;return true}
-function publicState(){return {configured:!!state.admin,tokenSet:!!state.token,channel:state.channel,channelTitle:state.channelTitle,enabled:state.enabled,threshold:state.threshold,absence:state.absence,maxStreak:state.maxStreak,games:state.games,messages:state.messages,live:state.live,error:state.error,checked:state.checked}}
+function publicState(){return {configured:!!state.admin,tokenSet:!!state.token,channel:state.channel,channelTitle:state.channelTitle,enabled:state.enabled,threshold:state.threshold,absence:state.absence,maxStreak:state.maxStreak,games:completedGames(state.games),messages:state.messages,live:state.live,error:state.error,checked:state.checked}}
 function reply(res,status,body){res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(body))}
 async function body(req){let text='';for await(const chunk of req){text+=chunk;if(text.length>300000)throw new Error('Demande trop volumineuse.')}return JSON.parse(text||'{}')}
 function sameOrigin(req){const origin=req.headers.origin;if(!origin)return false;try{return new URL(origin).host===req.headers.host}catch{return false}}
@@ -45,8 +46,7 @@ async function tick(){
  const today=new Date().toISOString().slice(0,10);const liveGames=await api.fetchGames();const current=liveGames[0]?.number;if(!current)throw new Error('Aucun jeu Baccara disponible actuellement.');
  if(state.day!==today||(state.live&&current<state.live-10)){state.games=[];for(const m of state.messages)if(m.status==='sent')m.status='skipped';state.day=today;}
  const completed=liveGames.map(completeGame).filter(Boolean);
- const by=new Map(state.games.map(g=>[g.n,g]));for(const g of completed)by.set(g.n,g);
- state.games=[...by.values()].sort((a,b)=>a.n-b.n).slice(-400);state.live=current;state.checked=new Date().toISOString();state.error='';save();
+ state.games=completedGames([...state.games,...completed]);state.live=current;state.checked=new Date().toISOString();state.error='';save();
  await reconcileMessages(state.messages,completed,{edit:payload=>telegram('editMessageText',payload),save});
  if(!state.enabled||!state.token||!state.channel||!state.games.length)return;
  const E=engine(state.games,state.absence,state.maxStreak);if(!future(E.t,current)||!E.r.fav)return;
@@ -87,14 +87,16 @@ const server=http.createServer(async(req,res)=>{
   if(url.pathname==='/api/stop'&&req.method==='POST'){state.enabled=false;save();return reply(res,200,{ok:true})}
   if(url.pathname==='/api/test'&&req.method==='POST'){await verifyChannel();await telegram('sendMessage',{chat_id:state.channel,text:'🎴 Fusion2 · Connexion au canal confirmée.'});return reply(res,200,{ok:true})}
   if(url.pathname==='/api/refresh'&&req.method==='POST'){await tick();return reply(res,200,publicState())}
-  if(url.pathname==='/api/import'&&req.method==='POST'){const b=await body(req);if(typeof b.text!=='string')throw new Error('Jeux invalides.');const games=parse(b.text);if(!games.length)throw new Error('Aucun jeu reconnu.');const by=new Map(state.games.map(g=>[g.n,g]));games.forEach(g=>by.set(g.n,g));state.games=[...by.values()].sort((a,b)=>a.n-b.n).slice(-400);save();return reply(res,200,{count:games.length})}
+
   return reply(res,404,{error:'Commande inconnue.'});
  }
  if(req.method!=='GET')return reply(res,405,{error:'Méthode refusée.'});
- const files={'/':'index.html','/client.js':'client.js'};const filename=files[url.pathname];if(!filename)return reply(res,404,{error:'Page introuvable.'});res.writeHead(200,{'content-type':filename.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8','cache-control':'no-store'});res.end(fs.readFileSync(path.join(root,'public',filename)));
+ const files={'/':'index.html','/client.js':'client.js','/completed.js':'completed.js'};const filename=files[url.pathname];if(!filename)return reply(res,404,{error:'Page introuvable.'});res.writeHead(200,{'content-type':filename.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8','cache-control':'no-store'});res.end(fs.readFileSync(path.join(root,'public',filename)));
  }catch{reply(res,400,{error:'Demande refusée. Vérifiez vos réglages ou réessayez.'})}
 });
-server.listen(10000,'0.0.0.0',()=>console.log('Fusion2 démarré sur le port 10000.'));
-setInterval(()=>{if(state.enabled||state.messages.some(m=>m.status==='sent'||m.editNeeded))void tick()},5000);
+const port=Number(process.env.PORT)||10000;
+server.listen(port,'0.0.0.0',()=>{console.log(`Fusion2 démarré sur le port ${port}.`);void tick()});
+// Always collect completed rounds, even while Telegram broadcasts are paused.
+setInterval(()=>void tick(),5000);
 // A pending message persisted before a crash is uncertain and must not be resent.
 for(const m of state.messages)if(m.status==='pending')m.status='uncertain';save();

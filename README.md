@@ -13,6 +13,9 @@ Cette application ne dépend pas de Lovable Cloud. Le moteur du fichier predicti
 **Aucune variable d’environnement à saisir.** Le port est 10000. Les données sont enregistrées dans `/var/data` sur Render ; en local, dans le dossier `data`.
 
 ## Fonctionnement
+- La zone « Jeux terminés · collage automatique » reçoit les jeux terminés du flux et relance le moteur sans cliquer sur Ajouter. Elle est en lecture seule.
+- La collecte commence au démarrage du serveur et continue même quand les envois Telegram sont en pause. Seuls les envois sont arrêtés par Mettre en pause.
+- Les règles de déclenchement et d’esquive du moteur fourni sont conservées : aucune nouvelle combinaison n’est inventée.
 - Contrôle du flux environ toutes les 5 secondes, sans page ouverte. La durée des requêtes peut allonger cet intervalle.
 - Les deux mains doivent contenir au moins deux cartes et le jeu doit être terminé avant d’alimenter le moteur.
 - La prédiction conserve le numéro original `dernier jeu terminé + 1`. Un numéro égal ou inférieur au live est bloqué ; le signal n’est jamais déplacé artificiellement.
@@ -27,10 +30,12 @@ Cette application ne dépend pas de Lovable Cloud. Le moteur du fichier predicti
 - Les résultats statistiques ne garantissent pas de gain. Le flux externe peut être indisponible et certains jeux peuvent être manqués.
 
 ## En local
+Pour les tests isolés, `FUSION2_DATA_DIR` peut désigner un dossier temporaire et `PORT` un autre port ; ces options ne sont pas nécessaires sur Render.
+
 Node 22 ou plus récent : `npm start`, puis ouvrir `http://localhost:10000`.
 Tests : `npm test`. Aucun paquet externe nécessaire.
 
 ## Vérifications et limites
-Le moteur, les limites de numéro, la connexion privée, l’enregistrement et la relecture des réglages sont testés. Le déploiement sur votre compte Render et l’envoi réel Telegram nécessitent votre compte, votre token et votre canal : ils ne sont pas encore vérifiés.
+Les tests couvrent le moteur, les limites de numéro, le filtrage des jeux et l’alimentation automatique. Le parcours navigateur est vérifié avec un flux simulé, sans envoi Telegram réel. Le déploiement sur votre compte Render et l’envoi réel Telegram nécessitent votre compte, votre token et votre canal : ils ne sont pas encore vérifiés.
 
 Le mot de passe n’est stocké que sous forme de dérivé scrypt salé. Les sessions expirent après 12 heures et sont supprimées au redémarrage. Faites une sauvegarde privée du disque pour conserver les réglages ; ne publiez jamais `data/state.json`.

@@ -28,13 +28,10 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{padding:4px;bor
 </style>
 </head>
 <body>
-<section id="auth"><h1>Fusion2 · Accès privé</h1><p id="authNote"></p><form id="authForm"><input id="password" style="width:100%" type="password" autocomplete="current-password" minlength="12" maxlength="200" required placeholder="Mot de passe administrateur"><button type="submit" style="margin:12px 0">Ouvrir mon espace</button></form></section><main id="app" hidden><h1>Fusion2 – moteur de prédictions</h1><div class="row"><button id="refresh">Actualiser le live</button><button id="start">Activer le bot</button><button id="stop" class="g">Mettre en pause</button><button id="logout" class="g">Déconnexion</button></div><p id="liveState" role="status"></p><section class="hero"><h2 style="font-size:1rem">Configuration Telegram</h2><form id="configForm"><label>Token du bot<input id="token" style="width:100%;margin:6px 0 12px" type="password" autocomplete="off" placeholder="Saisir ou remplacer le token BotFather"></label><label>ID du canal<input id="channel" style="width:100%;margin:6px 0" placeholder="-1001234567890" required></label><p id="tokenState" class="note"></p><button type="submit">Enregistrer</button> <button id="test" type="button" class="g">Tester le canal</button></form></section><p id="feedback" role="alert"></p>
-<textarea id="src" placeholder="Colle les jeux ici : #N662. 7(2♣5♠) - 9(5♥4♥)"></textarea>
-<div class="row">
-<button id="go">Ajouter</button>
-<button class="g" id="undo" hidden>Annuler dernier</button>
-<button class="g" id="del" hidden>Tout effacer</button>
-</div>
+<section id="auth"><h1>Fusion2 · Accès privé</h1><p id="authNote"></p><form id="authForm"><input id="password" aria-label="Mot de passe administrateur" style="width:100%" type="password" autocomplete="current-password" minlength="12" maxlength="200" required placeholder="Mot de passe administrateur"><button type="submit" style="margin:12px 0">Ouvrir mon espace</button></form></section><main id="app" hidden><h1>Fusion2 – moteur de prédictions</h1><div class="row"><button id="refresh">Actualiser le live</button><button id="start">Activer le bot</button><button id="stop" class="g">Mettre en pause</button><button id="logout" class="g">Déconnexion</button></div><p id="liveState" role="status"></p><section class="hero"><h2 style="font-size:1rem">Configuration Telegram</h2><form id="configForm"><label>Token du bot<input id="token" style="width:100%;margin:6px 0 12px" type="password" autocomplete="off" placeholder="Saisir ou remplacer le token BotFather"></label><label>ID du canal<input id="channel" style="width:100%;margin:6px 0" placeholder="-1001234567890" required></label><p id="tokenState" class="note"></p><button type="submit">Enregistrer</button> <button id="test" type="button" class="g">Tester le canal</button></form></section><p id="feedback" role="alert"></p>
+<label for="src">Jeux terminés · collage automatique</label>
+<textarea id="src" readonly aria-describedby="completedState" placeholder="Les jeux terminés s’afficheront ici automatiquement."></textarea>
+<p id="completedState" class="note" role="status">En attente du flux Baccara.</p>
 <div class="row">
 <label>Esquive après <input id="th" type="number" min="1" value="3"> ratés</label>
 <label>Absence <input id="ab" type="number" min="1" value="3"> jeux</label>
@@ -218,16 +215,14 @@ return '<div class="hero" style="margin-top:10px"><div class="n">'+T.name+'</div
 }
 
 let MEM=[];
-function save(){return;try{localStorage.setItem('fusion2',JSON.stringify({g:MEM.slice(-2000),h:$('th').value,a:$('ab').value,m:$('sm').value}))}catch(e){}}
-function load(){try{const o=JSON.parse(localStorage.getItem('fusion2')||'null');if(o){MEM=Array.isArray(o.g)?o.g.map(g=>({...g,x:g.x||g.ps===g.bs})):[];$('th').value=o.h||'3';$('ab').value=o.a||'3';$('sm').value=o.m||'4'}}catch(e){}}
+function save(){}
 function run(){render(MEM)}
-function ingest(){const n=parse($('src').value);if(!n.length)return;const by={};MEM.forEach(g=>by[g.n]=g);n.forEach(g=>by[g.n]=g);MEM=Object.values(by).sort((a,b)=>a.n-b.n);$('src').value='';save();render(MEM)}
 
 function render(G){
 save();
 const th=+$('th').value,AB=+$('ab').value,SM=+$('sm').value;
 if(G.length<1){
-$('hero').className='hero';$('hero').innerHTML='<p class="why">Colle un premier jeu (ex. <code>#N662. 7(2♣5♠) - 9(5♥4♥)</code>).</p>';
+$('hero').className='hero';$('hero').innerHTML='<p class="why">En attente d’un premier jeu terminé. Le moteur sera alimenté automatiquement.</p>';
 $('bars').innerHTML='';$('ctx').innerHTML='';$('ex').innerHTML='';$('stats').textContent='';$('jr').innerHTML='';$('mem').textContent='';$('tb').innerHTML='';return;
 }
 const E=engine(G,AB,SM),r=E.r,esq=E.fz.miss>=th;
@@ -255,15 +250,10 @@ return '<tr><td>'+s.k+(s.k==='Cycle auto'&&r.lag?' (+'+r.lag+')':'')+'</td><td>'
 }).join('');
 }
 
-$('go').onclick=ingest;
-let arm=0;
-$('del').onclick=()=>{if(!arm){arm=1;$('del').textContent='Confirmer ?';setTimeout(()=>{arm=0;$('del').textContent='Tout effacer'},3000);return}arm=0;MEM=[];$('del').textContent='Tout effacer';save();run()};
-$('undo').onclick=()=>{MEM.pop();save();run()};
-
 ['th','ab','sm'].forEach(i=>$(i).addEventListener('input',()=>{save();run()}));
 run();
 })();
 </script>
-<script src="/client.js"></script>
+<script type="module" src="/client.js"></script>
 </body>
 </html>

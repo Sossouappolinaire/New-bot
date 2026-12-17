@@ -39,3 +39,39 @@ Tests : `npm test`. Aucun paquet externe nécessaire.
 Les tests couvrent le moteur, les limites de numéro, le filtrage des jeux et l’alimentation automatique. Le parcours navigateur est vérifié avec un flux simulé, sans envoi Telegram réel. Le déploiement sur votre compte Render et l’envoi réel Telegram nécessitent votre compte, votre token et votre canal : ils ne sont pas encore vérifiés.
 
 Le mot de passe n’est stocké que sous forme de dérivé scrypt salé. Les sessions expirent après 12 heures et sont supprimées au redémarrage. Faites une sauvegarde privée du disque pour conserver les réglages ; ne publiez jamais `data/state.json`.
+
+## Nouveau panneau : Surveillance des canaux
+
+Le panneau du bot intelligent reste inchangé. La surveillance possède son propre token, ses canaux source et son canal d’envoi. Les deux panneaux peuvent être activés ou suspendus séparément.
+
+1. Créez de préférence un bot dédié avec BotFather. Ne partagez pas son token dans les messages, le dépôt GitHub ou les captures d’écran.
+2. Ajoutez ce bot comme administrateur de tous les canaux source et du canal d’envoi. Dans le canal d’envoi, accordez le droit de publier.
+3. Dans **Surveillance des canaux**, saisissez le token, un ou plusieurs IDs source (un par ligne) et l’ID du canal d’envoi. Jusqu’à 20 canaux source peuvent être configurés. Le canal d’envoi doit être distinct des sources. Les IDs `-100…` et les noms publics `@nomducanal` sont acceptés.
+4. Cliquez sur **Enregistrer la surveillance**, puis **Tester la surveillance**, puis **Activer la surveillance**.
+
+### Règle de transmission
+
+Chaque canal est suivi indépendamment :
+
+- En attente : un message de prédiction avec `❌`, `✅3️⃣` ou `✅4️⃣` prépare l’envoi de la prochaine prédiction de ce canal.
+- Prochaine prédiction : le prochain nouveau message `⚜️ #NUMÉRO | COSTUME | ⏳` (ou sans résultat) est retransmis une seule fois dans le canal d’envoi.
+- Vérification : aucun autre message de prédiction de ce canal n’est retransmis avant le résultat de la prédiction envoyée. Les modifications du message source mettent à jour le même message dans le canal d’envoi.
+- Après vérification : retour à l’attente. Si ce nouveau résultat est lui-même une perte ou R+3/R+4, il prépare la prochaine prédiction. Un succès R+0/R+1/R+2 ne déclenche rien.
+
+Exemple : `⚜️ #1108 | ♦️ | ❌` → transmission de `⚜️ #1109 | ❤️ | ⏳` → vérification de #1109. Si #1109 affiche `✅1️⃣`, attente d’une autre perte ou R+3/R+4. Si son résultat est `✅3️⃣` ou `✅4️⃣`, transmission de la prochaine nouvelle prédiction, puis vérification de celle-ci.
+
+Le résultat doit être une modification du message de prédiction original, avec le même identifiant Telegram. Les résultats publiés dans un autre message ne sont pas rapprochés automatiquement. Les autres messages et les prédictions déjà terminées ne sont pas retransmis comme de nouvelles prédictions. Un résultat présent dans le même lot de mises à jour empêche l’envoi d’une prédiction déjà terminée.
+
+### Précautions de déploiement
+
+- La surveillance utilise `getUpdates` pour lire les nouveaux messages et `edited_channel_post` pour leurs modifications. Un webhook sur le même token empêche ce mode ; l’application signale le problème sans supprimer le webhook. N’utilisez qu’une instance de lecture par token. Voir la [documentation Telegram](https://core.telegram.org/bots/api/methods/getupdates.md).
+- Au premier démarrage ou après modification de la configuration, les messages déjà en file d’attente sont ignorés afin de ne pas rejouer d’anciennes prédictions. La lecture reprend ensuite avec un identifiant de mise à jour sauvegardé.
+- La surveillance ne lit pas tout l’historique d’un canal. Elle dépend des mises à jour livrées par Telegram ; une interruption ou des droits insuffisants peuvent faire manquer des messages.
+- La pause arrête les nouvelles transmissions, mais conserve la lecture et les modifications des prédictions déjà envoyées. Les déclenchements reçus pendant la pause ne préparent pas de nouveaux envois. Une prédiction suivante reçue pendant la pause ne sera pas rejouée à la reprise.
+- Le token reste dans le fichier privé du serveur, jamais dans les réponses au navigateur. Le formulaire l’efface après enregistrement. Les réservations d’envoi, les identifiants Telegram et les cycles de suivi sont sauvegardés sur le disque persistant.
+- Un envoi non confirmé est marqué « Envoi à vérifier » : aucun nouvel essai automatique. Une modification de résultat échouée est réessayée sur le même message.
+- Le second ZIP annoncé n’était pas nécessaire pour créer ce panneau dans le projet fourni ; aucun contenu d’un second projet n’a été intégré.
+
+### Vérifications de cette version
+
+34 tests automatisés couvrent notamment le bot d’origine, les exemples de messages, les déclenchements perte/R+3/R+4, l’envoi unique avant vérification, les cycles indépendants, les modifications de résultat, les pauses, les reprises sans doublon et le masquage du token. Le formulaire, le test de connexion, l’activation, la conservation après rechargement et la pause indépendante ont été vérifiés dans un navigateur de 390 px de large avec Telegram et le flux Baccara simulés. Les simulations ne contactent pas Telegram et n’utilisent aucun token réel. Les envois Telegram réels et le déploiement Render restent à vérifier sur votre compte.

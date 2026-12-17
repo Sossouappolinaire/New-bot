@@ -12,6 +12,18 @@ function renderState(s){
  el('src').value=completedText(games);
  el('completedState').textContent=games.length?`${games.length} jeux terminés · dernier jeu : N${games.at(-1).n} · analyse automatique`:'En attente des premiers jeux terminés du flux Baccara.';
  window.fusion2Render(games,s.live);
+ const m=s.monitor;
+ if(m){
+  el('monitorTokenState').textContent=m.tokenSet?'Token enregistré et protégé.':'Token non configuré.';
+  if(document.activeElement!==el('monitorSources'))el('monitorSources').value=m.sources.join('\n');
+  if(document.activeElement!==el('monitorDestination'))el('monitorDestination').value=m.destination;
+  el('monitorState').textContent=`${m.enabled?'Surveillance active':'Surveillance en pause'} · ${m.error||'Dernier contrôle : '+(m.checked?new Date(m.checked).toLocaleTimeString('fr-FR'):'—')}`;
+  const phases={waiting:'En attente d’une perte ou R+3/R+4',armed:'Prochaine prédiction attendue',verifying:'Vérification de la prédiction envoyée'};
+  el('monitorChannels').replaceChildren();
+  for(const source of m.sources){const p=document.createElement('p');p.className='chip';p.textContent=`${source} · ${phases[m.channels[source]?.phase??'waiting']}`;el('monitorChannels').append(p);}
+  el('monitorHistory').replaceChildren();
+  for(const h of m.history){const p=document.createElement('p');p.className='chip';p.textContent=`${h.source} → ${h.destination} · ${h.text} · ${h.status==='sent'?'Envoyée':h.status==='uncertain'?'Envoi à vérifier':'En cours'}${h.editNeeded?' · Résultat en attente de modification':''}`;el('monitorHistory').append(p);}
+ }
  el('deliveryHistory').replaceChildren();const names={sent:'Envoyée',won:'Gagnée',lost:'Perdue',pending:'En cours',uncertain:'À vérifier',skipped:'Esquivée'};
  s.messages.slice(0,50).forEach(m=>{const p=document.createElement('p');p.className='chip';p.textContent=`${m.text??`N${m.target} · ${m.favorite}`} · ${names[m.status]||m.status}${m.editNeeded?' · Modification Telegram en attente':''} · ${new Date(m.at).toLocaleTimeString('fr-FR')}`;el('deliveryHistory').append(p)});
 }
@@ -22,3 +34,6 @@ for(const [id,url] of [['start','start'],['stop','stop'],['test','test'],['refre
 el('logout').onclick=()=>act(async()=>{await request('/api/logout',{});location.reload()});
 request('/api/session').then(async s=>{signedIn=s.authenticated;el('authNote').textContent=s.configured?'Connectez-vous avec votre mot de passe administrateur.':'Première visite : créez votre mot de passe administrateur (12 caractères minimum).';el('auth').hidden=signedIn;el('app').hidden=!signedIn;await refresh()}).catch(()=>{el('authNote').textContent='Connexion au serveur impossible.'});
 setInterval(()=>{if(signedIn)act(refresh)},5000);
+
+el('monitorForm').onsubmit=e=>{e.preventDefault();act(async()=>{await request('/api/monitor/config',{token:el('monitorToken').value,sources:el('monitorSources').value,destination:el('monitorDestination').value});el('monitorToken').value='';feedback('Surveillance enregistrée et mise en pause. Testez puis activez.');await refresh()})};
+for(const [id,action] of [['monitorStart','start'],['monitorStop','stop'],['monitorTest','test']])el(id).onclick=()=>act(async()=>{await request('/api/monitor/'+action,{});feedback(action==='test'?'Message de test envoyé dans le canal de surveillance.':'Commande de surveillance effectuée.');await refresh()});

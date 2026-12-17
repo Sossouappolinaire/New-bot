@@ -29,6 +29,22 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{padding:4px;bor
 </head>
 <body>
 <section id="auth"><h1>Fusion2 · Accès privé</h1><p id="authNote"></p><form id="authForm"><input id="password" aria-label="Mot de passe administrateur" style="width:100%" type="password" autocomplete="current-password" minlength="12" maxlength="200" required placeholder="Mot de passe administrateur"><button type="submit" style="margin:12px 0">Ouvrir mon espace</button></form></section><main id="app" hidden><h1>Fusion2 – moteur de prédictions</h1><div class="row"><button id="refresh">Actualiser le live</button><button id="start">Activer le bot</button><button id="stop" class="g">Mettre en pause</button><button id="logout" class="g">Déconnexion</button></div><p id="liveState" role="status"></p><section class="hero"><h2 style="font-size:1rem">Configuration Telegram</h2><form id="configForm"><label>Token du bot<input id="token" style="width:100%;margin:6px 0 12px" type="password" autocomplete="off" placeholder="Saisir ou remplacer le token BotFather"></label><label>ID du canal<input id="channel" style="width:100%;margin:6px 0" placeholder="-1001234567890" required></label><p id="tokenState" class="note"></p><button type="submit">Enregistrer</button> <button id="test" type="button" class="g">Tester le canal</button></form></section><p id="feedback" role="alert"></p>
+<section id="monitorPanel" class="hero" aria-labelledby="monitorTitle">
+<h2 id="monitorTitle" style="font-size:1rem">Surveillance des canaux</h2>
+<p class="note">Panneau indépendant du bot intelligent. Les prédictions et leurs résultats sont lus dans les canaux source.</p>
+<form id="monitorForm">
+<label>Token du bot de surveillance<input id="monitorToken" style="width:100%;margin:6px 0 12px" type="password" autocomplete="off" placeholder="Token BotFather — vide pour conserver"></label>
+<p id="monitorTokenState" class="note"></p>
+<label>Canaux source (un ID par ligne)<textarea id="monitorSources" required placeholder="-1001234567890&#10;-1009876543210"></textarea></label>
+<label>Canal d’envoi des prédictions<input id="monitorDestination" style="width:100%;margin:6px 0 12px" required placeholder="-1001122334455"></label>
+<button type="submit">Enregistrer la surveillance</button>
+<div class="row"><button id="monitorTest" type="button" class="g">Tester la surveillance</button><button id="monitorStart" type="button">Activer la surveillance</button><button id="monitorStop" type="button" class="g">Suspendre la surveillance</button></div>
+</form>
+<p id="monitorState" role="status"></p>
+<div id="monitorChannels"></div>
+<h3 style="font-size:.9rem">Prédictions retransmises</h3><div id="monitorHistory"></div>
+<p class="note">Après ❌, ✅3️⃣ ou ✅4️⃣, envoi de la prochaine prédiction du même canal uniquement. Son résultat est vérifié avant d’attendre une nouvelle perte ou R+3/R+4. Les anciens messages ne sont pas rejoués au premier démarrage. Un envoi non confirmé n’est pas renvoyé automatiquement.</p>
+</section>
 <label for="src">Jeux terminés · collage automatique</label>
 <textarea id="src" readonly aria-describedby="completedState" placeholder="Les jeux terminés s’afficheront ici automatiquement."></textarea>
 <p id="completedState" class="note" role="status">En attente du flux Baccara.</p>

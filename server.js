@@ -5,6 +5,7 @@ import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {engine,engine2} from './engine.js';
 import api from './api.cjs';
+import config from './config.cjs';
 import {initialMonitor,validateMonitor,publicMonitor,pollMonitor} from './surveillance.js';
 import {future,validChannel,completeGame} from './rules.js';
 import {messageText,reconcileMessages} from './delivery.js';
@@ -16,6 +17,12 @@ const file=path.join(directory,'state.json');
 let state={admin:null,token:'',channel:'',channelTitle:'',enabled:false,threshold:3,absence:3,maxStreak:4,games:[],messages:[],live:null,error:'',checked:null,day:new Date().toISOString().slice(0,10)};
 if(fs.existsSync(file))state={...state,...JSON.parse(fs.readFileSync(file,'utf8'))};
 state.monitor={...initialMonitor(),...state.monitor};
+// Valeurs de config.cjs : utilisées seulement si le panneau n'a encore rien enregistré.
+const seed=process.env.FUSION2_NO_CONFIG_SEED?null:config.MONITOR;
+if(seed){const m=state.monitor;
+ if(!m.token&&seed.TOKEN)m.token=String(seed.TOKEN);
+ if(!m.sources.length&&seed.SOURCES?.length)m.sources=seed.SOURCES.map(String);
+ if(!m.destination&&seed.DESTINATION)m.destination=String(seed.DESTINATION);}
 for(const m of state.monitor.history)if(m.status==='pending')m.status='uncertain';
 function save(){const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(state),{mode:0o600});fs.renameSync(tmp,file)}
 const sessions=new Map();const loginAttempts=new Map();
@@ -72,6 +79,17 @@ async function verifyMonitor(){
    if(!updates.length)break;m.offset=updates.at(-1).update_id+1;save();}
   m.primed=true;save();
  }
+}
+// Activation automatique de la surveillance après déploiement (une seule fois ; une pause manuelle est respectée).
+async function autoStartMonitor(){
+ const m=state.monitor;
+ if(!seed?.AUTO_START||state.autoStarted)return;
+ if(m.enabled){state.autoStarted=true;save();return;}
+ if(!m.token||!m.sources.length||!m.destination||monitorRunning)return;
+ monitorRunning=true;
+ try{await verifyMonitor();m.enabled=true;m.error='';state.autoStarted=true;save();console.log('Surveillance activée automatiquement.');}
+ catch(e){m.error=e.message;save();}
+ finally{monitorRunning=false}
 }
 let running=false;
 async function tick(){
@@ -149,5 +167,6 @@ server.listen(port,'0.0.0.0',()=>{console.log(`Fusion2 démarré sur le port ${p
 // Always collect completed rounds, even while Telegram broadcasts are paused.
 setInterval(()=>void tick(),5000);
 setInterval(()=>void monitorTick(),2000);
+setInterval(()=>void autoStartMonitor(),30000);setTimeout(()=>void autoStartMonitor(),3000);
 // A pending message persisted before a crash is uncertain and must not be resent.
 for(const m of state.messages)if(m.status==='pending')m.status='uncertain';save();

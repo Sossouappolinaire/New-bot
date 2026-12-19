@@ -75,3 +75,11 @@ Le résultat doit être une modification du message de prédiction original, ave
 ### Vérifications de cette version
 
 34 tests automatisés couvrent notamment le bot d’origine, les exemples de messages, les déclenchements perte/R+3/R+4, l’envoi unique avant vérification, les cycles indépendants, les modifications de résultat, les pauses, les reprises sans doublon et le masquage du token. Le formulaire, le test de connexion, l’activation, la conservation après rechargement et la pause indépendante ont été vérifiés dans un navigateur de 390 px de large avec Telegram et le flux Baccara simulés. Les simulations ne contactent pas Telegram et n’utilisent aucun token réel. Les envois Telegram réels et le déploiement Render restent à vérifier sur votre compte.
+
+
+## Configuration préremplie (config.cjs)
+
+Le fichier `config.cjs` contient la section `MONITOR` (token du bot, canal source, canal d'envoi). Au premier démarrage, ces valeurs sont copiées dans la surveillance si le panneau n'a encore rien enregistré, puis la surveillance est vérifiée et activée automatiquement (`AUTO_START:true`). Si la vérification échoue (bot non administrateur, par exemple), l'erreur s'affiche dans le panneau et un nouvel essai a lieu toutes les 30 secondes.
+
+- Ce fichier contient le token : **dépôt GitHub privé uniquement**, ne le publiez jamais.
+- Les réglages faits ensuite dans le panneau ont priorité ; une pause manuelle n'est pas annulée par un redémarrage.

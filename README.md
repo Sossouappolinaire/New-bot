@@ -83,3 +83,14 @@ Le fichier `config.cjs` contient la section `MONITOR` (token du bot, canal sourc
 
 - Ce fichier contient le token : **dépôt GitHub privé uniquement**, ne le publiez jamais.
 - Les réglages faits ensuite dans le panneau ont priorité ; une pause manuelle n'est pas annulée par un redémarrage.
+
+
+## Annonce « Soyez prêt » (surveillance)
+
+- Pour chaque canal source, la surveillance mesure l'écart entre deux nouvelles prédictions (heure Telegram des messages) et garde l'**écart maximal observé** (les 200 derniers écarts ; un écart de plus de 3 h est ignoré).
+- Dès qu'une perte ou un R+3/R+4 arme la prochaine prédiction, le bot envoie dans le canal d'envoi : « Une nouvelle prédiction arrive dans moins de X min … tenez compte de 5 mises ». Tant que moins de 3 écarts ont été observés, la version sans durée est utilisée.
+- Dès que la prédiction est envoyée dans le canal d'envoi, l'annonce est supprimée. Le bot doit avoir le droit **Supprimer les messages** dans le canal d'envoi ; sinon la suppression est réessayée et une erreur s'affiche dans le panneau.
+- Pas d'annonce quand la surveillance est en pause. Les textes (et le nombre de mises) se modifient dans `config.cjs`, section `MONITOR.MESSAGES`, avec les variables `{duree}` et `{mises}`.
+- Les écarts se construisent à partir du démarrage : les premières annonces n'ont pas de durée.
+
+- La dernière ligne de l'annonce (conseil sur la banque et les 5 mises max) change à chaque annonce : 12 phrases sont fournies dans `config.cjs` (`MESSAGES.CONSEILS`), jamais deux fois la même de suite. Vous pouvez en ajouter ou en modifier ; `{mises}` y est remplacé par `STAKES`.

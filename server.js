@@ -53,7 +53,7 @@ const MONITOR_STOP_RANKS=[3,4]; // Perte ou R+3/R+4 : envoyer la suivante, véri
 let monitorRunning=false;
 async function monitorTick(){
  if(monitorRunning)return;monitorRunning=true;
- try{state.monitor.error='';await pollMonitor(state.monitor,{call:(method,payload)=>telegram(method,payload,state.monitor.token),save,stopRanks:MONITOR_STOP_RANKS});}
+ try{state.monitor.error='';await pollMonitor(state.monitor,{call:(method,payload)=>telegram(method,payload,state.monitor.token),save,stopRanks:MONITOR_STOP_RANKS,messages:config.MONITOR?.MESSAGES});}
  catch(e){state.monitor.error=e.message;save();}finally{monitorRunning=false;}
 }
 async function verifyMonitor(){

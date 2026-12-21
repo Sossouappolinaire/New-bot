@@ -1,31 +1,46 @@
 const store = require('./store');
-let cfg = { token: '', chat: '' };
+const formats = require('../formats');
+// le token du bot est celui du site ; seuls le canal et le format sont gardés dans la base du sabot
+const siteToken = () => String(require('../predictor').state.botToken || '');
+let cfg = { chat: '', format: 0, maxR: 3 };
+const EMOS = ['0️⃣', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
+const clampR = v => { const n = parseInt(v, 10); return n >= 0 && n <= 5 ? n : 3; };
+const maxR = () => clampR(cfg.maxR);
 let error = null, queue = Promise.resolve();
 
-async function call(method, body, c = cfg) {
-  const r = await fetch(`https://api.telegram.org/bot${c.token}/${method}`, {
+async function call(method, body) {
+  const token = siteToken();
+  if (!token) throw new Error('Aucun token sur le site : enregistrez-le dans Configuration');
+  const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
   });
   const d = await r.json();
   if (!d.ok) throw new Error(d.description || 'Erreur Telegram');
   return d.result;
 }
-// file d'attente : un message est toujours envoyé avant d'être modifié
-function enqueue(job) {
-  const p = queue.then(job).then(v => { error = null; return v; }).catch(e => { error = e.message; return null; });
-  queue = p; return p;
+const ready = () => !!(siteToken() && cfg.chat);
+// le moteur Supabase n'a pas les formats du site : on les prépare ici (987654 = numéro du jeu)
+function templates(format, rattrapages) {
+  if (!format) return null;
+  const all = {};
+  for (const suit of ['❤️', '♦️', '♣️', '♠️']) {
+    const t = (status, rattrapage) => formats.renderMessage(format, { gameNumber: 987654, suit, maxR: rattrapages, status, rattrapage }, null, { noAnimate: true }).text;
+    all[suit] = { '⏳': t(null, -1), '❌': t('perdu', -1) };
+    for (let r = 0; r <= 5; r++) all[suit]['✅' + r] = t('gagné', r);
+  }
+  return all;
 }
-const ready = () => !!(cfg.token && cfg.chat);
-const send = text => ready() ? enqueue(async () => ({ chat: cfg.chat, id: (await call('sendMessage', { chat_id: cfg.chat, text })).message_id })) : null;
-function edit(msg, text) {
-  if (msg) enqueue(async () => { const m = await msg; if (m) await call('editMessageText', { chat_id: m.chat, message_id: m.id, text }); });
+async function upgrade(saved) {
+  if (saved && saved.format && !saved.tpl) await store.keep('tg', { ...saved, tpl: templates(saved.format, clampR(saved.maxR)) });
 }
-async function save(token, chat) {
-  const next = { token: String(token).trim(), chat: String(chat).trim() };
-  if (!next.token || !next.chat) throw new Error('Token et ID du canal obligatoires');
-  await call('sendMessage', { chat_id: next.chat, text: '🔔 Bot Sabot en direct activé.\nLes prédictions seront envoyées dans ce canal (vérification jusqu’à +3).' }, next);
+async function save(chat, format, rattrapages) {
+  const next = { chat: String(chat).trim(), format: Number(format) || 0, maxR: clampR(rattrapages) };
+  if (!next.chat) throw new Error('ID du canal obligatoire');
+  await call('sendMessage', { chat_id: next.chat, text: '🔔 Bot Sabot en direct activé.\nLes prédictions seront envoyées dans ce canal (vérification jusqu’à +' + next.maxR + ').' });
+  next.tpl = templates(next.format, next.maxR);
+  await store.keep('token', siteToken());
   await store.keep('tg', next);
   cfg = next; error = null;
 }
-const restore = saved => { if (saved) cfg = saved; };
-module.exports = { restore, send, edit, save, status: () => ({ ready: ready(), error }) };
+const restore = saved => { if (saved) cfg = { chat: saved.chat || '', format: saved.format || 0, maxR: clampR(saved.maxR) }; };
+module.exports = { maxR, restore, save, upgrade, token: siteToken, status: () => ({ ready: ready(), error: null }) };

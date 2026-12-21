@@ -1,10 +1,10 @@
 // mêmes réglages du flux 1xbet que le projet Site-new
 module.exports = {
   // clé privée du site : garde le dépôt GitHub en « Private »
-  SABOT_CLE: '597d657e503fbc0fk72b7e0800186a1b46f733642ccff15f3',
+  SABOT_CLE: '597d657e503fbc0f72b7e0800186a1b46f733642ccff15f3',
   // Supabase (clé publique, lecture seule)
-  SUPABASE_URL: 'https://hvjgq'axejqnvgvefjhnj.supabase.co',
-  SUPABASE_KEY: 'sb_publishajblje_65fqWs6C2pi_ToCuTxnqZg_V9OyUA3v',
+  SUPABASE_URL: 'https://hvjgqaxejqnvgvefjhnj.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_65fqWs6C2pi_ToCuTxnqZg_V9OyUA3v',
   CHAMP_ID: '2050671',
   API_HOSTS: [
     'https://1xbet.cd/service-api',

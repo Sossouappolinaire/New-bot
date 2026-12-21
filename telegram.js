@@ -1,7 +1,5 @@
-const fs = require('fs'), path = require('path');
-const FILE = path.join(__dirname, 'telegram.json');
+const store = require('./store');
 let cfg = { token: '', chat: '' };
-try { cfg = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch {}
 let error = null, queue = Promise.resolve();
 
 async function call(method, body, c = cfg) {
@@ -26,7 +24,8 @@ async function save(token, chat) {
   const next = { token: String(token).trim(), chat: String(chat).trim() };
   if (!next.token || !next.chat) throw new Error('Token et ID du canal obligatoires');
   await call('sendMessage', { chat_id: next.chat, text: '🔔 Bot Sabot en direct activé.\nLes prédictions seront envoyées dans ce canal (vérification jusqu’à +3).' }, next);
+  await store.keep('tg', next);
   cfg = next; error = null;
-  fs.writeFileSync(FILE, JSON.stringify(cfg));
 }
-module.exports = { send, edit, save, status: () => ({ ready: ready(), error }) };
+const restore = saved => { if (saved) cfg = saved; };
+module.exports = { restore, send, edit, save, status: () => ({ ready: ready(), error }) };

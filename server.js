@@ -1,7 +1,11 @@
 const http = require('http'), fs = require('fs'), path = require('path');
-const api = require('./api');
+const api = require('./api'), store = require('./store');
 const tg = require('./telegram');
 const EMO = ['0️⃣', '1️⃣', '2️⃣', '3️⃣'];
+const MAX = 1440; // après le jeu 1440 vient le jeu 1
+const wrap = n => ((n - 1 + MAX) % MAX) + 1;
+const dist = (a, b) => (b - a + MAX) % MAX; // nombre de jeux de a vers b
+let prev = 0; // dernier jeu compté, même après un nouveau sabot
 let P = null; // prédiction en cours
 const SUITS = ['❤️', '♦️', '♣️', '♠️'];
 const zero = () => ({ '❤️': 0, '♦️': 0, '♣️': 0, '♠️': 0 });
@@ -14,7 +18,8 @@ function reset(reason) {
 reset('Démarrage du serveur');
 
 const remaining = () => SUITS.map(s => ({ suit: s, left: 78 - S.out[s] }));
-const best = () => remaining().sort((a, b) => b.left - a.left)[0].suit;
+// égalité en tête : pas de prédiction
+const best = () => { const [a, b] = remaining().sort((x, y) => y.left - x.left); return a.left === b.left ? null : a.suit; };
 
 function count(g) {
   const cards = [...g.playerSuits, ...g.bankerSuits];
@@ -26,6 +31,7 @@ function count(g) {
   if (g.number <= S.last) return;
   if (S.last) S.missed += g.number - S.last - 1;
   verify(g);
+  prev = g.number;
   cards.forEach(s => S.out[s]++);
   g.playerSuits.forEach(s => S.side.player[s]++);
   g.bankerSuits.forEach(s => S.side.banker[s]++);
@@ -38,47 +44,73 @@ const text = (p, result) => `⚜️ #${p.game} | ${p.suit} | ${result}`;
 
 function close(result, hit, player) {
   tg.edit(P.msg, text(P, result));
+  record(P, result, player);
   if (hit !== null) {
     S.tests++; if (hit) S.hits++;
     S.history.unshift({ game: P.game, suit: P.suit, hit, result, player });
     S.history.length = Math.min(S.history.length, 20);
   }
   P = null;
+  remember(null);
 }
 
 function verify(g) {
   if (!P) return;
-  if (g.number < P.game - 100) return close('⚠️ annulée', null); // nouvelle journée
-  if (g.number < P.game) return;
-  const offset = g.number - P.game;
+  const offset = dist(P.game, g.number);
+  if (g.number < P.game && P.game - g.number < MAX - 10) return; // jeu antérieur à la prédiction
   // un jeu manqué dans la fenêtre : impossible de vérifier honnêtement
-  if (offset > 3 || g.number > Math.max(S.last + 1, P.game)) return close('⚠️ non vérifié', null);
+  if (offset > 3 || (offset > 0 && prev !== wrap(g.number - 1))) return close('⚠️ non vérifié', null);
   if (g.playerSuits.includes(P.suit)) close('✅' + EMO[offset], true, g.player);
   else if (offset === 3) close('❌', false, g.player);
 }
 
 // jamais de prédiction sur un jeu dont les cartes sont déjà visibles
 function predict() {
-  if (P || !S.last) return;
-  const shown = Math.max(S.last, ...live.filter(g => g.dealing && g.number < S.last + 100).map(g => g.number));
-  P = { game: shown + 1, suit: best() };
+  const suit = best();
+  if (P || !S.last || !suit) return;
+  const ahead = live.filter(g => g.dealing).map(g => dist(S.last, g.number)).filter(d => d < 100);
+  P = { game: wrap(S.last + Math.max(0, ...ahead) + 1), suit, id: Date.now() };
+  record(P, '⏳');
   P.msg = tg.send(text(P, '⏳'));
+  const current = P;
+  Promise.resolve(P.msg).then(msg => { if (P === current) remember({ id: P.id, game: P.game, suit: P.suit, at: Date.now(), msg }); });
+}
+
+let imported = false, imports = 0; // tout l'historique n'est relu qu'au démarrage
+const done = g => g.finished && g.complete;
+
+let restored = false;
+const record = (p, result, player) => store.record(p, result, player).catch(e => console.error(e.message));
+const remember = v => store.keep('pred', v).catch(e => console.error(e.message));
+
+// après un redémarrage : token, canal et message ⏳ encore en attente
+async function restore() {
+  const d = await store.load();
+  tg.restore(d.tg);
+  if (d.pred && Date.now() - d.pred.at < 20 * 3600000) P = { ...d.pred, msg: Promise.resolve(d.pred.msg) };
+  restored = true;
 }
 
 async function tick() {
-  try {
-    live = await api.fetchGames();
-    live.filter(g => g.finished && g.complete).sort((a, b) => a.number - b.number).forEach(count);
-    predict();
-    error = null; updated = Date.now();
-  } catch (e) { error = e.message; }
+  if (!restored) await restore().catch(e => console.error(e.message));
+  let stored = [], direct = [], dbError = null, apiError = null;
+  try { stored = await store.games(imported ? 10 : 1440); } catch (e) { dbError = e.message; }
+  try { direct = await api.fetchGames(); } catch (e) { apiError = e.message; }
+  // Supabase d'abord : il comble les jeux manqués pendant l'arrêt du site
+  stored.filter(done).forEach(count);
+  direct.filter(done).sort((a, b) => dist(S.last, a.number) - dist(S.last, b.number)).forEach(count);
+  if (!imported && !dbError) { imported = true; imports = stored.filter(done).length; }
+  live = direct.length ? direct : stored.slice(-6).reverse();
+  if (restored && (imported || direct.length)) predict();
+  error = apiError && !stored.length ? apiError : dbError;
+  if (direct.length || stored.length) updated = Date.now();
   setTimeout(tick, 4000);
 }
 tick();
 
 function state() {
   const rem = remaining(), total = rem.reduce((n, r) => n + r.left, 0);
-  return { side: S.side, error, updated, total, reason: S.reason, missed: S.missed, counted: S.seen.size,
+  return { tie: S.seen.size > 0 && !best(), imports, side: S.side, error, updated, total, reason: S.reason, missed: S.missed, counted: S.seen.size,
     suits: rem.map(r => ({ ...r, p: 100 * r.left / total, absent: S.absent[r.suit] })),
     pred: P && { game: P.game, suit: P.suit }, tests: S.tests, hits: S.hits,
     random: S.seen.size ? 1 - Math.pow(1 - S.seenSuits / (4 * S.seen.size), 4) : 0, telegram: tg.status(), history: S.history, games: live.slice(0, 6) };
@@ -97,7 +129,7 @@ http.createServer((req, res) => {
       try {
         const d = JSON.parse(body);
         await tg.save(d.token, d.chat);
-        P = null; // nouvelle prédiction, envoyée dans le canal
+        if (P) close('⚠️ annulée', null); // nouvelle prédiction, envoyée dans le canal
         res.end('Enregistré : message envoyé dans le canal');
       } catch (e) { res.statusCode = 400; res.end(e.message); }
     });

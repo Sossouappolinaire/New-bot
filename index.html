@@ -43,8 +43,9 @@ const meter=(id,v)=>$(id).style.width=Math.min(v,100)+'%';
 function draw(){
   const d=data,pc=(a,b)=>b?100*a/b:0;
   $('err').textContent=d.error||'';
-  $('status').textContent=`${d.counted} jeux comptés, ${d.missed} manqués. ${d.reason}.`;
+  $('status').textContent=`${d.counted} jeux comptés, ${d.missed} manqués, ${d.imports} repris de Supabase. ${d.reason}.`;
   if(d.pred)$('pred').textContent=`⚜️ #${d.pred.game} : ${d.pred.suit} chez le joueur (jusqu’à +3)`;
+  else $('pred').textContent=d.tie?'Égalité : pas de prédiction':'En attente d’un jeu terminé';
   $('used').textContent=`Sabot : ${312-d.total} cartes sorties sur 312`;meter('usedBar',pc(312-d.total,312));
   $('score').textContent=`Stratégie : ${pc(d.hits,d.tests).toFixed(1)} % de réussite (${d.hits}/${d.tests})`;meter('scoreBar',pc(d.hits,d.tests));
   $('rand').textContent=`Au hasard, avec 4 essais (estimation) : ${(100*d.random).toFixed(1)} %`;meter('randBar',100*d.random);

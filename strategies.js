@@ -1809,7 +1809,9 @@ const dominantJoueur5 = {
   },
 };
 
-const LIST = [costume, dominant, matchnul, parite, absente, carteBanquier, ombre, ombreJoueur, dizaine, absenceJoueur, absenceDecalage, costumeFaible, troisiemeBanquier, collecte, secondeCarte, deuxTrois, carteManquante, finNumero, mama, trefleTrio, dominantJoueur5];
+const [abdallahMiroir, abdallahDivision] = require('./sabot-abdallah')(config.DEFAULT_FORMAT);
+
+const LIST = [costume, dominant, matchnul, parite, absente, carteBanquier, ombre, ombreJoueur, dizaine, absenceJoueur, absenceDecalage, costumeFaible, troisiemeBanquier, collecte, secondeCarte, deuxTrois, carteManquante, finNumero, mama, trefleTrio, dominantJoueur5, abdallahMiroir, abdallahDivision];
 const BY_KEY = Object.fromEntries(LIST.map((s) => [s.key, s]));
 
 function defaultsFor(key) {

@@ -525,6 +525,7 @@ function wire(b) {
   // onText() du bot, exactement comme un message privé de l'admin.
   // ---------------------------------------------------------------------
   b.on('channel_post', (m) => {
+    try { miracleBot.onChannelPost(m, false); } catch (_) { /* suivi seulement */ } // « Miracle bot » avec le token du site : pas de 2e lecteur getUpdates
     rememberChannel(m.chat);
     if (!m.text) return;
     // « Détection auto » : un message au format à deux costumes (♦️ 100%─────┐ / N°1438 / ♣️ 92% ─────┘) enregistre ce canal
@@ -558,6 +559,7 @@ function wire(b) {
 
   // Message de canal modifié (résultats ✅0️⃣ / ❌ ajoutés) : le canal reste « détecté », sans relancer la surveillance
   b.on('edited_channel_post', (m) => {
+    try { miracleBot.onChannelPost(m, true); } catch (_) { /* suivi seulement */ }
     try { if (m && m.text) { rememberChannel(m.chat); bestWeakTop.onChannelPost(m.chat, m.text, { edited: true }); } } catch (_) { /* détection seulement */ }
     // « Canal Telegram » : une prédiction déjà lue n'est jamais recomptée (clé canal + jeu + costume) ; une publication éditée rattrape seulement une lecture manquée
     try { if (m && m.text) canalTelegram.onChannelPost(m.chat, m.text); } catch (_) { /* suivi seulement */ }
@@ -2562,7 +2564,8 @@ async function startLoop() {
   miracle.setAdminId(() => state.adminId);
   miracleSerie.restore();
   miracleSerie.setSender(senderFor);
-  miracleBot.restore(); // « Miracle bot » : lit ses canaux lui-même avec son propre token (voir miracle-bot.js)
+  miracleBot.setMainToken(() => state.botToken); // token du site : si Miracle bot l'utilise, il reçoit les messages via le bot principal (voir miracle-bot.js)
+  miracleBot.restore(); // « Miracle bot » : token propre (getUpdates) OU token du site (messages transmis par bot.js)
   canalTelegram.restore();
   channelUniform.restore();
   endDigitPredict.restore();

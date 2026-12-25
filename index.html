@@ -27,6 +27,7 @@ ul{list-style:none;padding:0;margin:0}
 <p id="rand"></p><div class="bar" style="--c:var(--mute)"><i id="randBar"></i></div></section>
 <section><h2>Telegram</h2><p id="tgState"></p>
 <form id="tg"><input name="token" type="password" placeholder="Token du bot" required><input name="chat" placeholder="ID du canal (-100…)" required><button>Enregistrer et activer</button></form><p id="tgMsg" role="status"></p></section>
+<div class="two" id="abdallah"></div>
 <section><h2>Probabilité de la prochaine carte</h2><div id="all"></div></section>
 <div class="two">
 <section class="j" style="--c:var(--j)"><h2>Joueur</h2><div class="hand" id="pNow"></div><p>Part de chaque couleur dans ses cartes</p><div id="pSuits"></div><ul id="pList"></ul></section>
@@ -51,6 +52,9 @@ function draw(){
   $('rand').textContent=`Au hasard, avec 4 essais (estimation) : ${(100*d.random).toFixed(1)} %`;meter('randBar',100*d.random);
   $('tgState').textContent=d.telegram.error?'Erreur : '+d.telegram.error:d.telegram.ready?'Envoi activé':'Non configuré';
   $('all').innerHTML=d.suits.map(s=>row(s.suit,s.p,`${s.p.toFixed(1)} % (${s.left})`)).join('');
+  const sym=['♠️','♣️','♦️','❤️'];
+  $('abdallah').innerHTML=(d.abdallah||[]).map(s=>{const t=s.gagnes+s.perdus,a=s.paris.find(p=>p.resultat==='⏳');
+    return `<section><h2>${s.nom}</h2><div class="hand">${a?`⚜️ #${a.numero} | ${sym[a.costume]} | ⏳`:'En attente'}</div><p>${s.gagnes} réussis, ${s.perdus} ratés (${t?(100*s.gagnes/t).toFixed(1):0} %) · jeu +${s.decalage}</p><ul>${s.paris.map(p=>`<li><span>n° ${p.numero}</span><span>${sym[p.costume]}</span><b class="${p.resultat.startsWith('✅')?'ok':p.resultat==='❌'?'ko':''}">${p.resultat}</b></li>`).join('')}</ul></section>`}).join('');
   for(const [k,side,val] of [['p','player','playerValue'],['b','banker','bankerValue']]){
     const c=d.side[side],t=Object.values(c).reduce((a,b)=>a+b,0),g=d.games[0];
     $(k+'Suits').innerHTML=Object.keys(c).map(s=>row(s,pc(c[s],t),`${pc(c[s],t).toFixed(1)} % (${c[s]})`)).join('');

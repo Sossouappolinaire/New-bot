@@ -10,6 +10,12 @@ let P = null; // prédiction en cours
 const SUITS = ['❤️', '♦️', '♣️', '♠️'];
 const zero = () => ({ '❤️': 0, '♦️': 0, '♣️': 0, '♠️': 0 });
 let S, live = [], error = null, updated = null;
+let abdallah = [];
+async function suivreAbdallah() {
+  try { const d = await store.abdallah(); if (d) abdallah = d.strategies; }
+  catch (e) { console.error(e.message); }
+  setTimeout(suivreAbdallah, 5000);
+}
 
 function reset(reason) {
   S = { out: zero(), absent: zero(), seen: new Set(), last: 0, seenSuits: 0, history: [],
@@ -107,13 +113,14 @@ async function tick() {
   setTimeout(tick, 4000);
 }
 tick();
+suivreAbdallah();
 
 function state() {
   const rem = remaining(), total = rem.reduce((n, r) => n + r.left, 0);
   return { tie: S.seen.size > 0 && !best(), imports, side: S.side, error, updated, total, reason: S.reason, missed: S.missed, counted: S.seen.size,
     suits: rem.map(r => ({ ...r, p: 100 * r.left / total, absent: S.absent[r.suit] })),
     pred: P && { game: P.game, suit: P.suit }, tests: S.tests, hits: S.hits,
-    random: S.seen.size ? 1 - Math.pow(1 - S.seenSuits / (4 * S.seen.size), 4) : 0, telegram: tg.status(), history: S.history, games: live.slice(0, 6) };
+    random: S.seen.size ? 1 - Math.pow(1 - S.seenSuits / (4 * S.seen.size), 4) : 0, telegram: tg.status(), history: S.history, games: live.slice(0, 6), abdallah };
 }
 
 http.createServer((req, res) => {

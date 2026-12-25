@@ -29,4 +29,6 @@ async function rpc(name, body) {
 const load = () => rpc('sabot_lire');
 const keep = (champ, valeur) => rpc('sabot_ecrire', { champ, valeur });
 const record = (p, result, player) => rpc('sabot_prediction', { p_id: p.id, p_numero: p.game, p_costume: p.suit, p_resultat: result, p_joueur: player || null });
-module.exports = { games, load, keep, record };
+// A Miroir et B Division : calculées et envoyées sur Telegram par la base, le site les affiche seulement
+const abdallah = () => rpc('sabot_abdallah_lire');
+module.exports = { games, load, keep, record, abdallah };

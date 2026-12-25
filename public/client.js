@@ -20,7 +20,7 @@ function renderState(s){
   el('monitorState').textContent=`${m.enabled?'Surveillance active':'Surveillance en pause'} · ${m.error||'Dernier contrôle : '+(m.checked?new Date(m.checked).toLocaleTimeString('fr-FR'):'—')}`;
   const phases={waiting:'En attente d’une perte ou R+3/R+4',armed:'Prochaine prédiction attendue',verifying:'Vérification de la prédiction envoyée'};
   el('monitorChannels').replaceChildren();
-  for(const source of m.sources){const p=document.createElement('p');p.className='chip';const ch=m.channels[source];p.textContent=`${source} · ${phases[ch?.phase??'waiting']}${ch?.maxGapSeconds?` · écart max observé : ${Math.ceil(ch.maxGapSeconds/60)} min`:''}`;el('monitorChannels').append(p);}
+  for(const source of m.sources){const p=document.createElement('p');p.className='chip';p.textContent=`${source} · ${phases[m.channels[source]?.phase??'waiting']}`;el('monitorChannels').append(p);}
   el('monitorHistory').replaceChildren();
   for(const h of m.history){const p=document.createElement('p');p.className='chip';p.textContent=`${h.source} → ${h.destination} · ${h.text} · ${h.status==='sent'?'Envoyée':h.status==='uncertain'?'Envoi à vérifier':'En cours'}${h.editNeeded?' · Résultat en attente de modification':''}`;el('monitorHistory').append(p);}
  }

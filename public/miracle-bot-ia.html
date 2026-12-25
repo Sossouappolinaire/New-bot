@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Miracle bot · canaux et propositions</title>
+<style>
+:root{--bg:#10131a;--card:#1a1f2b;--tx:#e8ebf2;--mu:#8b93a7;--red:#ff6b6b;--ok:#4cd08a;--ac:#6ea8ff;--line:#2c3446}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif;max-width:760px;margin:auto}
+h1{font-size:1.15rem;margin:4px 0 10px}h2{font-size:1rem;margin:0 0 8px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+label{display:block;color:var(--mu);font-size:.85rem;margin:8px 0 3px}
+textarea,input[type=text],input[type=password],input[type=number]{width:100%;background:#10131a;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+textarea{min-height:76px;font-family:ui-monospace,monospace;font-size:.9rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{background:var(--ac);color:#05101f;border:0;border-radius:8px;padding:9px 13px;font-weight:600;font-size:.95rem}
+button.g{background:var(--line);color:var(--tx)}button.ok{background:var(--ok)}button.no{background:var(--red)}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 0}
+.mu{color:var(--mu);font-size:.85rem}.err{color:var(--red)}.good{color:var(--ok)}
+.chan{border-top:1px solid var(--line);padding:9px 0}.chan:first-of-type{border-top:0}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.78rem;background:var(--line);margin-left:6px}
+.pill.on{background:#1f5c40}.pill.off{background:#5c2a2a}
+.prop{border:1px solid var(--ac);border-radius:12px;padding:10px;margin:8px 0}
+#msg{position:sticky;top:0;z-index:5;padding:8px 10px;border-radius:10px;margin:6px 0;display:none}
+#msg.show{display:block;background:#243049}
+code{background:#10131a;padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<h1>🪄 Miracle bot · canaux et propositions</h1>
+<div id="msg"></div>
+
+<div class="card">
+  <h2>État <span id="pill" class="pill off">…</span></h2>
+  <div id="state" class="mu">Chargement…</div>
+  <div id="error" class="err"></div>
+  <div class="row">
+    <button id="bStart">Activer</button><button id="bStop" class="g">Pause</button><button id="bTest" class="g">Tester</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Canaux</h2>
+  <label for="sources">Canaux à surveiller (un par ligne : -100…, @nom ou lien t.me)</label>
+  <textarea id="sources" spellcheck="false"></textarea>
+  <label for="destinations">Canaux d’envoi (un par ligne)</label>
+  <textarea id="destinations" spellcheck="false"></textarea>
+  <label for="token">Token du bot (laisser vide pour conserver l’actuel)</label>
+  <input id="token" type="password" autocomplete="off" placeholder="inchangé">
+  <div class="row"><button id="bSave">Enregistrer les canaux</button><button id="bMain" class="g">Utiliser le token du site</button><span class="mu" id="saveHint"></span></div>
+  <div class="mu" id="tokenMode"></div>
+  <div class="mu" style="margin-top:6px">Le bot doit être administrateur de chaque canal surveillé, et pouvoir publier (et supprimer des messages) dans chaque canal d’envoi.</div>
+</div>
+
+<div class="card">
+  <h2>Surveillance de chaque canal</h2>
+  <div id="channels" class="mu">—</div>
+  <div id="foreign"></div>
+</div>
+
+<div class="card">
+  <h2>🤖 Propositions intelligentes</h2>
+  <div class="mu">Le bot rejoue les résultats observés du canal avec chaque règle de déclenchement et propose une autre configuration si elle aurait nettement mieux fait. <b>Rien n’est appliqué sans votre validation.</b> C’est une statistique sur le passé, pas une garantie de gain.</div>
+  <div id="proposals"></div>
+  <h2 style="margin-top:14px">Quand proposer ?</h2>
+  <label><input type="checkbox" id="aiOn"> Analyse intelligente activée</label>
+  <div class="grid">
+    <div><label for="aiLoss">Après N pertes de suite envoyées (0 = jamais)</label><input id="aiLoss" type="number" min="0" max="10"></div>
+    <div><label for="aiRatt">Quand une prédiction gagne au rattrapage ≥ R (0 = jamais)</label><input id="aiRatt" type="number" min="0" max="9"></div>
+    <div><label for="aiEvery">Toutes les N prédictions envoyées (0 = jamais)</label><input id="aiEvery" type="number" min="0" max="200"></div>
+    <div><label for="aiMin">Envois simulés minimum</label><input id="aiMin" type="number" min="3" max="100"></div>
+    <div><label for="aiMargin">Écart minimal de réussite (points)</label><input id="aiMargin" type="number" min="1" max="50"></div>
+    <div><label for="aiNotify">Prévenir ce chat Telegram (ID ou @nom, facultatif)</label><input id="aiNotify" type="text"></div>
+  </div>
+  <div class="row"><button id="bAi">Enregistrer</button><button id="bAnalyze" class="g">Analyser maintenant</button></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let last = null; const dirty = new Set();
+async function request(url, data) {
+  const res = await fetch(url, { method: data === undefined ? 'GET' : 'POST', headers: data === undefined ? {} : { 'content-type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) });
+  let body = {}; try { body = await res.json(); } catch (_) { /* réponse vide */ }
+  if (!res.ok) throw new Error(body.error || ('Demande impossible (' + res.status + ')'));
+  return body;
+}
+let msgTimer; function say(text, bad) { const el = $('msg'); el.textContent = text; el.className = 'show'; el.style.color = bad ? 'var(--red)' : 'var(--tx)'; clearTimeout(msgTimer); msgTimer = setTimeout(() => { el.className = ''; }, 9000); }
+async function act(btn, fn) { btn.disabled = true; try { const out = await fn(); if (out && out.miracleBot) render(out.miracleBot); return out; } catch (e) { say(e.message, true); await refresh(); } finally { btn.disabled = false; } }
+const when = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR') : '—');
+
+function setField(id, value) { const el = $(id); if (document.activeElement !== el && !dirty.has(id)) { if (el.type === 'checkbox') el.checked = !!value; else el.value = value; } }
+function render(s) {
+  last = s;
+  $('pill').textContent = s.enabled ? 'actif' : 'en pause'; $('pill').className = 'pill ' + (s.enabled ? 'on' : 'off');
+  $('state').textContent = `Dernier contrôle : ${s.checked ? new Date(s.checked).toLocaleTimeString('fr-FR') : '—'} · dernier message reçu : ${when(s.lastUpdateAt)} · prédictions envoyées : ${s.sentCount}`;
+  $('error').textContent = s.lastError || '';
+  $('tokenMode').textContent = s.sharedToken ? 'Token : celui du site (le bot principal transmet les messages des canaux ; aucun second lecteur).' : (s.tokenSet ? 'Token : propre à Miracle bot (il lit lui-même les canaux ; ne l’utilisez nulle part ailleurs).' : 'Aucun token.');
+  setField('sources', (s.channels || []).map((c) => c.id).join('\n') || (s.sources || []).join('\n'));
+  setField('destinations', (s.destinations || []).join('\n'));
+  $('channels').innerHTML = (s.channels || []).map((c) => `<div class="chan"><b>${esc(c.title || c.id)}</b> <span class="mu">${esc(c.id)}</span><br>
+    <span>${esc(c.phaseLabel)}</span>${c.awaitingTarget ? ` <span class="mu">(prédiction #${esc(c.awaitingTarget)} en vérification)</span>` : ''}<br>
+    <span class="mu">Messages reçus : ${c.seenCount} · non reconnus : ${c.unparsed} · dernier : ${esc(when(c.lastSeenAt))}</span>
+    ${c.lastSeenText ? `<br><span class="mu">Dernier texte vu : <code>${esc(c.lastSeenText)}</code></span>` : ''}
+    ${c.unparsed && c.lastUnparsedText ? `<br><span class="err">Dernier message non reconnu : <code>${esc(c.lastUnparsedText)}</code></span>` : ''}
+    ${!c.seenCount ? '<br><span class="err">Aucun message reçu de ce canal : vérifiez l’ID et que le bot en est administrateur.</span>' : ''}
+    ${c.releases ? `<br><span class="mu">Libéré ${c.releases} fois de la vérification${c.lastRelease ? ' (dernière : ' + esc(c.lastRelease.why) + ')' : ''}</span>` : ''}
+    <br><span class="mu">Résultats observés : ${c.observed}${c.sim ? ` · règle actuelle rejouée : ${c.sim.rate} % sur ${c.sim.n} envois` : ''}</span></div>`).join('') || 'Aucun canal surveillé.';
+  $('foreign').innerHTML = (s.foreign || []).length ? '<div class="mu" style="margin-top:8px">Canaux qui écrivent au bot mais ne sont pas surveillés :</div>' + s.foreign.map((f) => `<div class="chan"><b>${esc(f.title || f.username || f.id)}</b> <span class="mu">${esc(f.id)}</span> <button class="g" data-add="${esc(f.id)}">Surveiller</button></div>`).join('') : '';
+  const ai = s.ai || {};
+  setField('aiOn', ai.enabled); setField('aiLoss', ai.afterLosses); setField('aiRatt', ai.onRattrapage); setField('aiEvery', ai.every); setField('aiMin', ai.minSamples); setField('aiMargin', ai.margin); setField('aiNotify', ai.notifyChatId);
+  const label = { pending: 'à valider', accepted: 'appliquée', rejected: 'refusée', replaced: 'remplacée', obsolete: 'abandonnée' };
+  $('proposals').innerHTML = (s.proposals || []).length ? s.proposals.map((p) => p.status === 'pending'
+    ? `<div class="prop"><b>À valider</b> <span class="mu">${esc(when(p.at))} · ${esc(p.reason)}</span><div>${esc(p.summary)}</div>
+       <div class="mu">Plus longue série de pertes simulée : ${p.stats.proposed.worstStreak} (règle actuelle : ${p.stats.current.worstStreak}) · ${p.stats.samples} résultats observés</div>
+       <div class="row"><button class="ok" data-acc="${esc(p.id)}">Valider et appliquer</button><button class="no" data-rej="${esc(p.id)}">Refuser</button></div></div>`
+    : `<div class="chan mu">${esc(label[p.status] || p.status)} · ${esc(when(p.decidedAt || p.at))} — ${esc(p.proposed)} (${esc(p.sourceTitle || p.source)})</div>`).join('') : '<div class="mu" style="margin-top:8px">Aucune proposition pour le moment. Les résultats se cumulent à partir du démarrage.</div>';
+}
+async function refresh() { try { render(await request('/api/miracle-bot')); } catch (e) { $('error').textContent = e.message; } }
+
+document.addEventListener('input', (e) => { if (e.target.id) dirty.add(e.target.id); });
+document.addEventListener('click', (e) => {
+  const t = e.target; if (!(t instanceof HTMLButtonElement)) return;
+  if (t.dataset.acc) act(t, async () => { const o = await request('/api/miracle-bot/proposals/accept', { id: t.dataset.acc }); say(o.message || 'Configuration appliquée.'); return o; });
+  else if (t.dataset.rej) act(t, async () => { const o = await request('/api/miracle-bot/proposals/reject', { id: t.dataset.rej }); say(o.message || 'Proposition refusée.'); return o; });
+  else if (t.dataset.add) { const ta = $('sources'); ta.value = (ta.value.trim() + '\n' + t.dataset.add).trim(); dirty.add('sources'); say('Canal ajouté à la liste : cliquez sur « Enregistrer les canaux ».'); }
+});
+$('bSave').onclick = (e) => act(e.target, async () => {
+  const body = { sources: $('sources').value, destinations: $('destinations').value };
+  if ($('token').value.trim()) body.token = $('token').value.trim();
+  const o = await request('/api/miracle-bot/config', body);
+  $('token').value = ''; dirty.delete('sources'); dirty.delete('destinations'); dirty.delete('token');
+  say(o.paused ? 'Enregistré. Le bot est en pause : testez puis activez-le.' : 'Canaux enregistrés. Vérification réussie.');
+  return o;
+});
+$('bMain').onclick = (e) => act(e.target, async () => { const o = await request('/api/miracle-bot/config', { useMainToken: true }); say('Token du site utilisé. Testez puis activez.'); return o; });
+$('bStart').onclick = (e) => act(e.target, async () => { const o = await request('/api/miracle-bot/start', {}); say('Surveillance activée.'); return o; });
+$('bStop').onclick = (e) => act(e.target, async () => { const o = await request('/api/miracle-bot/stop', {}); say('Surveillance en pause.'); return o; });
+$('bTest').onclick = (e) => act(e.target, async () => { const o = await request('/api/miracle-bot/test', {}); say('Message de test envoyé dans les canaux d’envoi.'); return o; });
+$('bAi').onclick = (e) => act(e.target, async () => {
+  const o = await request('/api/miracle-bot/ai', { enabled: $('aiOn').checked, afterLosses: $('aiLoss').value, onRattrapage: $('aiRatt').value, every: $('aiEvery').value, minSamples: $('aiMin').value, margin: $('aiMargin').value, notifyChatId: $('aiNotify').value });
+  ['aiOn', 'aiLoss', 'aiRatt', 'aiEvery', 'aiMin', 'aiMargin', 'aiNotify'].forEach((id) => dirty.delete(id)); say('Réglages enregistrés.'); return o;
+});
+$('bAnalyze').onclick = (e) => act(e.target, async () => { const o = await request('/api/miracle-bot/proposals/analyze', {}); say(o.message || 'Analyse terminée.'); return o; });
+refresh(); setInterval(refresh, 4000);
+</script>
+</body>
+</html>

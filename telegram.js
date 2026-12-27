@@ -1,7 +1,15 @@
 const store = require('./store');
-const formats = require('../formats');
+// formats.js et predictor.js du site principal : à la racine, dans le dossier parent, ou absents
+const duSite = nom => {
+  for (const chemin of ['./' + nom, '../' + nom]) {
+    try { return require(chemin); }
+    catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !e.message.includes(`'${chemin}'`)) throw e; }
+  }
+  return null;
+};
+const formats = duSite('formats'), predictor = duSite('predictor');
 // le token du bot est celui du site ; seuls le canal et le format sont gardés dans la base du sabot
-const siteToken = () => String(require('../predictor').state.botToken || '');
+const siteToken = () => String(predictor?.state?.botToken || process.env.BOT_TOKEN || '');
 // `chat` reste vide dans la base : c'est le site, et lui seul, qui envoie sur `canal`
 let cfg = { canal: '', chat: '', format: 0, maxR: 3, suivi: null, victoire: null, vu: 0 };
 // après une prédiction gagnée, on laisse passer 10 jeux avant de revérifier le sabot
@@ -17,7 +25,7 @@ const enFile = f => { const r = queue.then(f); queue = r.catch(() => {}); return
 
 async function call(method, body) {
   const token = siteToken();
-  if (!token) throw new Error('Aucun token sur le site : enregistrez-le dans Configuration');
+  if (!token) throw new Error('Aucun token : ajoutez la variable BOT_TOKEN sur Render');
   const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
   });
@@ -34,7 +42,7 @@ const plain = ({ text, parse_mode }) => {
 };
 // le moteur Supabase n'a pas les formats du site : on les prépare ici (987654 = numéro du jeu)
 function templates(format, rattrapages) {
-  if (!format) return null;
+  if (!format || !formats) return null;
   const all = {};
   for (const suit of ['❤️', '♦️', '♣️', '♠️']) {
     const t = (status, rattrapage) => plain(formats.renderMessage(format, { gameNumber: 987654, suit, maxR: rattrapages, status, rattrapage }, null, { noAnimate: true }));
@@ -47,9 +55,11 @@ async function save(chat, format, rattrapages) {
   const canal = String(chat).trim();
   if (!canal) throw new Error('ID du canal obligatoire');
   const r = clampR(rattrapages), f = Number(format) || 0;
+  // sans formats.js, seul le format déjà enregistré dans la base reste utilisable
+  if (f && !formats && !(cfg.tpl && f === cfg.format && r === cfg.maxR)) throw new Error('Ce format nécessite formats.js : choisissez « Format d’origine »');
   await call('sendMessage', { chat_id: canal, text: '🔔 Bot Sabot en direct activé.\nLes prédictions seront envoyées dans ce canal (vérification jusqu’à +' + r + ').' });
   return enFile(async () => {
-    const next = { ...cfg, canal, chat: '', format: f, maxR: r, tpl: templates(f, r), victoire: null, vu: 0 };
+    const next = { ...cfg, canal, chat: '', format: f, maxR: r, tpl: formats ? templates(f, r) : (f ? cfg.tpl : null), victoire: null, vu: 0 };
     await store.keep('token', siteToken());
     await store.keep('tg', next);
     cfg = next; charge = true; error = null;
@@ -81,6 +91,8 @@ function issue(p, etat, live) {
 }
 // la base prédit sans pause ; le site choisit ce qui part sur Telegram
 const relayer = (d, live = []) => enFile(async () => {
+  // sans token, on ne touche à rien : la base continue d'envoyer elle-même
+  if (!siteToken()) { error = 'Variable BOT_TOKEN manquante : la base continue d’envoyer elle-même'; return; }
   if (!charge) restore(d.tg);
   const avant = JSON.stringify(cfg), now = Date.now(), p = d.pred;
   try {
@@ -119,5 +131,5 @@ function pause(dernier) {
   const e = dist(v.game, dernier);
   return e >= MAX / 2 ? SAUT + MAX - e : Math.max(0, SAUT - e);
 }
-const oublier = () => enFile(async () => { cfg.victoire = null; await store.keep('tg', cfg); });
+const oublier = () => enFile(async () => { cfg.victoire = null; if (charge) await store.keep('tg', cfg); });
 module.exports = { maxR, save, relayer, pause, oublier, token: siteToken, status: () => ({ ready: ready(), error }) };

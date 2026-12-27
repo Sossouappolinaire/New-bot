@@ -52,6 +52,7 @@ function state() {
 
 // Routes montées par le site principal sous /sabot (Express retire ce préfixe de req.url)
 module.exports = (req, res) => {
+  req.url = req.url.replace(/^\/sabot(?=\/|\?|$)/, '') || '/';
   if (req.url === '/healthz') return res.end('ok');
   if (req.url === '/api/state') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(state())); }
   if (req.url === '/api/reset' && req.method === 'POST') {
@@ -72,3 +73,9 @@ module.exports = (req, res) => {
   res.setHeader('content-type', 'text/html; charset=utf-8');
   res.end(fs.readFileSync(path.join(__dirname, 'index.html')));
 };
+
+// lancé seul (node server.js) : le sabot ouvre son propre serveur
+if (require.main === module) {
+  const port = process.env.PORT || 3000;
+  require('http').createServer(module.exports).listen(port, () => console.log('Sabot prêt sur ' + port));
+}

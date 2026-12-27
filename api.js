@@ -251,10 +251,26 @@ function merge(lists) {
 // 4 adresses × 3 proxys × 9 s = 108 s ; pendant ce temps le tick du bot restait occupé et plus aucun jeu n'était vérifié.
 const PROXY_BUDGET_MS = 20000;
 
+function soon(tasks, grace = 700) {
+  return new Promise((resolve) => {
+    const out = [];
+    let left = tasks.length, timer = null;
+    if (!left) return resolve(out);
+    for (const task of tasks) {
+      task.catch(() => []).then((list) => {
+        out.push(list);
+        if (--left === 0) { clearTimeout(timer); resolve(out); }
+        else if (list.length && !timer) timer = setTimeout(() => resolve(out), grace);
+      });
+    }
+  });
+}
+
 async function fetchGames() {
   const diagnostics = [];
   let answered = false; // au moins un miroir a répondu avec un JSON valide (même sans aucun jeu dedans)
-  const direct = await Promise.all(
+  // dès qu'un miroir répond avec des jeux, on n'attend les autres que 0,7 s
+  const direct = await soon(
     endpoints().map(async (url) => {
       const result = await get(url);
       if (result.error) diagnostics.push(`${new URL(url).hostname}: ${result.error}`);

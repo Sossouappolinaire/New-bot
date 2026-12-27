@@ -27,7 +27,7 @@ ul{list-style:none;padding:0;margin:0}
 <p id="score"></p><div class="bar"><i id="scoreBar"></i></div>
 <p id="rand"></p><div class="bar" style="--c:var(--mute)"><i id="randBar"></i></div></section>
 <section><h2>Telegram</h2><p id="tgState"></p>
-<form id="tg"><input name="chat" placeholder="ID du canal (-100…)" required><select name="format" aria-label="Format de prédiction"><option value="0">Format d’origine</option></select><select name="maxR" aria-label="Nombre de rattrapages"><option value="0">0 rattrapage</option><option value="1">1 rattrapage</option><option value="2">2 rattrapages</option><option value="3" selected>3 rattrapages</option><option value="4">4 rattrapages</option><option value="5">5 rattrapages</option></select><button>Enregistrer et activer</button></form><p id="tgMsg" role="status"></p></section>
+<form id="tg"><input name="token" type="password" placeholder="Token API du bot (@BotFather)" aria-label="Token API du bot" autocomplete="off" required><input name="chat" placeholder="ID du canal (-100…)" required><select name="format" aria-label="Format de prédiction"><option value="0">Format d’origine</option></select><select name="maxR" aria-label="Nombre de rattrapages"><option value="0">0 rattrapage</option><option value="1">1 rattrapage</option><option value="2">2 rattrapages</option><option value="3" selected>3 rattrapages</option><option value="4">4 rattrapages</option><option value="5">5 rattrapages</option></select><button>Enregistrer et activer</button></form><p id="tgMsg" role="status"></p></section>
 <section><h2>Probabilité de la prochaine carte</h2><div id="all"></div></section>
 <div class="two">
 <section class="j" style="--c:var(--j)"><h2>Joueur</h2><div class="hand" id="pNow"></div><p>Part de chaque couleur dans ses cartes</p><div id="pSuits"></div><ul id="pList"></ul></section>
@@ -50,7 +50,7 @@ function draw(){
   $('used').textContent=`Sabot : ${312-d.total} cartes sorties sur 312`;meter('usedBar',pc(312-d.total,312));
   $('score').textContent=`Stratégie : ${pc(d.hits,d.tests).toFixed(1)} % de réussite (${d.hits}/${d.tests})`;meter('scoreBar',pc(d.hits,d.tests));
   $('rand').textContent=`Au hasard, avec ${d.maxR+1} essai(s) (estimation) : ${(100*d.random).toFixed(1)} %`;meter('randBar',100*d.random);
-  $('tgState').textContent=d.telegram.error?'Erreur : '+d.telegram.error:d.telegram.ready?'Envoi activé (bot du site)':'Non configuré : indiquez l’ID du canal (le token vient de la configuration du site)';
+  $('tgState').textContent=d.telegram.error?'Erreur : '+d.telegram.error:d.telegram.ready?'Envoi activé (bot du site)':'Non configuré : indiquez le token du bot et l’ID du canal';
   if(d.pause)$('tgState').textContent+=` — pause après victoire : encore ${d.pause} jeu(x) sans envoi`;
   $('all').innerHTML=d.suits.map(s=>row(s.suit,s.p,`${s.p.toFixed(1)} % (${s.left})`)).join('');
   for(const [k,side,val] of [['p','player','playerValue'],['b','banker','bankerValue']]){

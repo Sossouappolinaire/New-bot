@@ -9,7 +9,8 @@ const duSite = nom => {
 };
 const formats = duSite('formats'), predictor = duSite('predictor');
 // le token du bot est celui du site ; seuls le canal et le format sont gardés dans la base du sabot
-const siteToken = () => String(predictor?.state?.botToken || process.env.BOT_TOKEN || '');
+// le token saisi sur la page passe avant celui du site principal ou de Render
+const siteToken = () => String(cfg.token || predictor?.state?.botToken || process.env.BOT_TOKEN || '');
 // `chat` reste vide dans la base : c'est le site, et lui seul, qui envoie sur `canal`
 let cfg = { canal: '', chat: '', format: 0, maxR: 3, suivi: null, victoire: null, vu: 0 };
 // après une prédiction gagnée, on laisse passer 10 jeux avant de revérifier le sabot
@@ -23,9 +24,8 @@ let error = null, queue = Promise.resolve(), charge = false, aEcrire = false;
 // une seule opération à la fois sur les réglages (relais et formulaire)
 const enFile = f => { const r = queue.then(f); queue = r.catch(() => {}); return r; };
 
-async function call(method, body) {
-  const token = siteToken();
-  if (!token) throw new Error('Aucun token : ajoutez la variable BOT_TOKEN sur Render');
+async function call(method, body, token = siteToken()) {
+  if (!token) throw new Error('Aucun token : saisissez-le sur la page du sabot');
   const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
   });
@@ -51,16 +51,18 @@ function templates(format, rattrapages) {
   }
   return all;
 }
-async function save(chat, format, rattrapages) {
+async function save(chat, format, rattrapages, cle) {
+  const token = String(cle || '').trim();
+  if (!/^\d+:[\w-]{30,}$/.test(token)) throw new Error('Token du bot invalide : copiez celui donné par @BotFather');
   const canal = String(chat).trim();
   if (!canal) throw new Error('ID du canal obligatoire');
   const r = clampR(rattrapages), f = Number(format) || 0;
   // sans formats.js, seul le format déjà enregistré dans la base reste utilisable
   if (f && !formats && !(cfg.tpl && f === cfg.format && r === cfg.maxR)) throw new Error('Ce format nécessite formats.js : choisissez « Format d’origine »');
-  await call('sendMessage', { chat_id: canal, text: '🔔 Bot Sabot en direct activé.\nLes prédictions seront envoyées dans ce canal (vérification jusqu’à +' + r + ').' });
+  await call('sendMessage', { chat_id: canal, text: '🔔 Bot Sabot en direct activé.\nLes prédictions seront envoyées dans ce canal (vérification jusqu’à +' + r + ').' }, token);
   return enFile(async () => {
-    const next = { ...cfg, canal, chat: '', format: f, maxR: r, tpl: formats ? templates(f, r) : (f ? cfg.tpl : null), victoire: null, vu: 0 };
-    await store.keep('token', siteToken());
+    const next = { ...cfg, token, canal, chat: '', format: f, maxR: r, tpl: formats ? templates(f, r) : (f ? cfg.tpl : null), victoire: null, vu: 0 };
+    await store.keep('token', token);
     await store.keep('tg', next);
     cfg = next; charge = true; error = null;
   });
@@ -91,9 +93,9 @@ function issue(p, etat, live) {
 }
 // la base prédit sans pause ; le site choisit ce qui part sur Telegram
 const relayer = (d, live = []) => enFile(async () => {
-  // sans token, on ne touche à rien : la base continue d'envoyer elle-même
-  if (!siteToken()) { error = 'Variable BOT_TOKEN manquante : la base continue d’envoyer elle-même'; return; }
   if (!charge) restore(d.tg);
+  // sans token, on n'écrit rien : la base continue d'envoyer elle-même
+  if (!siteToken()) { error = 'Token manquant : saisissez-le ci-dessous (la base continue d’envoyer elle-même)'; return; }
   const avant = JSON.stringify(cfg), now = Date.now(), p = d.pred;
   try {
     if (cfg.format && !cfg.tpl) cfg.tpl = templates(cfg.format, cfg.maxR);
@@ -131,5 +133,5 @@ function pause(dernier) {
   const e = dist(v.game, dernier);
   return e >= MAX / 2 ? SAUT + MAX - e : Math.max(0, SAUT - e);
 }
-const oublier = () => enFile(async () => { cfg.victoire = null; if (charge) await store.keep('tg', cfg); });
+const oublier = () => enFile(async () => { cfg.victoire = null; if (charge && siteToken()) await store.keep('tg', cfg); });
 module.exports = { maxR, save, relayer, pause, oublier, token: siteToken, status: () => ({ ready: ready(), error }) };

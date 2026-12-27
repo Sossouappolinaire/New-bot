@@ -64,7 +64,7 @@ module.exports = (req, res) => {
     return req.on('end', async () => {
       try {
         const d = JSON.parse(body);
-        await tg.save(d.chat, d.format, d.maxR);
+        await tg.save(d.chat, d.format, d.maxR, d.token);
         await store.keep('cmd', 'annuler'); // le moteur refait une prédiction dans le nouveau canal
         res.end('Enregistré : message envoyé dans le canal');
       } catch (e) { res.statusCode = 400; res.end(e.message); }
